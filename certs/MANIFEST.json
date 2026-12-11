@@ -1,0 +1,53 @@
+{
+  "certificates": {
+    "C01": {
+      "sha256": "c8b92f2e874cda1402f386e97b535d2dc4deffb76dfaca51e4b2a7e26f2f5f2a"
+    },
+    "C02": {
+      "sha256": "23b4ae6ac733dc885dda42f9a773c308343fe4678f7093f762f648cce08df2c3"
+    },
+    "C03": {
+      "sha256": "e0d976767900d42f6d36137af80b487094bf6901b467795f79a10f7c9b6b525e"
+    },
+    "C04": {
+      "sha256": "561077ef445f9dfbc5e27c5ddca51c53e52134f47ac5108e94dfd5e203f190ae"
+    },
+    "C05": {
+      "sha256": "9efc6cfdac477eb7bf938cc0d21c4bba0c4097a9bac36f97e404f2a2a96e1d24"
+    },
+    "C06": {
+      "sha256": "83372a8df9da2aadf755f3becca719d9b4b1056bb038e05fa5c024d8ef6f137b"
+    },
+    "C07": {
+      "sha256": "1a1a38df48b26cbbd1c8544cc5c6cea062f19e9e88d9237782042efbb7b8bb38"
+    },
+    "C08": {
+      "sha256": "c5e83693d3b1e7c3ece729f726c441226ba286a63825f73d044a3aa619f2fb9f"
+    },
+    "C09": {
+      "sha256": "12e0af6c1a91410bf994d0620a9f3fab8f8905bbd5caa1c5874ae4170e860c41"
+    },
+    "C10": {
+      "sha256": "c112209eb5d7e72fb89eb6862ce295e0cccb0a0b906af582cd10d22259beb8bb"
+    },
+    "C11": {
+      "sha256": "6855742c70bb8cbb8d63999113d2f04d5bef51cdb38576203a731b38f3134582"
+    },
+    "C12": {
+      "sha256": "625041021fd750a17c53a0f746a4725f83b2ff41bb6b27d3a312b9cf176e0d01"
+    },
+    "C13": {
+      "sha256": "a95a436e7e011bad79f8884de95794b42dbf2ec68f08fa7374d434d8185f0846"
+    },
+    "C14": {
+      "sha256": "384a5bba6d82414f1d7804d931c7cbd91e008a81b4ad538e26157ef5419dfa8e"
+    },
+    "C15": {
+      "sha256": "67dd424ea23ec550cddb1f437996853e0925c98140382428a679b291d9c1db11"
+    },
+    "C16": {
+      "sha256": "4bc2f1223b57c13dcec2f5d2f40de515f1a51286486edaabf90e9e78c29a24c4"
+    }
+  },
+  "project": "zarankiewicz-bipartite-crossing-barriers"
+}

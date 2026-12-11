@@ -1,0 +1,13 @@
+import Zarankiewicz50
+
+#print axioms Zarankiewicz50.zarankiewicz_layer_split_double
+#print axioms Zarankiewicz50.zarankiewicz_symm
+#print axioms Zarankiewicz50.cauchy_schwarz_5
+#print axioms Zarankiewicz50.q6_43_22_universal
+#print axioms Zarankiewicz50.m5_dnn_minimal_poly
+#print axioms Zarankiewicz50.cauchy_schwarz_6
+#print axioms Zarankiewicz50.q7_3_universal
+#print axioms Zarankiewicz50.psd_from_gram_decomp
+#print axioms Zarankiewicz50.q6_shifted_psd_certified
+#print axioms Zarankiewicz50.hierarchy_rationals_certified
+#print axioms Zarankiewicz50.woodall_k5_realizability_obstruction

@@ -1,0 +1,180 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=0.92in]{geometry}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{microtype}
+\usepackage[colorlinks=true,linkcolor=blue,citecolor=blue,urlcolor=blue]{hyperref}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{remark}[theorem]{Remark}
+
+\title{\textbf{Symmetry-Reduced Parrilo Level-1 Semidefinite Barriers for the\\Bipartite Crossing Number of $K_{m,n}$}}
+\author{Lluis Eriksson\\
+\small Independent Research, Palma de Mallorca, Spain\\
+\small \texttt{github.com/lluiseriksson/zarankiewicz-bipartite-crossing-barriers}}
+\date{December 10, 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We determine the exact quantitative hierarchy separating pairwise doubly nonnegative ($\mathrm{DNN}$) relaxations, Parrilo level-1 copositive ($\mathcal{K}_1$) semidefinite programs, exact simplex quadratic programs ($\mathrm{CP}$), and Zarankiewicz's crossing conjecture $\mathrm{cr}(K_{m,n}) = Z(m,n) := \lfloor m/2\rfloor \lfloor(m-1)/2\rfloor \lfloor n/2\rfloor \lfloor(n-1)/2\rfloor$ for $m \in \{4,5,6,7\}$. Using cyclic adjacent-transposition metric matrices $Q^{(m)}$ of size $N=(m-1)!$ and their cyclic-group Fourier ($C_m$-DFT) decomposition, we reduce Parrilo's $\mathcal{K}_1^{(m)}$ matrix cone for $m=7$ ($N=720$, $K=12{,}419$ triple orbits) to four Hermitian blocks of dimensions $[108, 102, 102, 102]$. Seeding dual $C_m$-DFT homotopy accelerated gradient ascent directly at the embedded $S_m$-commutant $\mathrm{DNN}$ dual matrix $Z_{\mathrm{DNN}}^{(7)}$, we obtain an exact rational integer-Gershgorin-certified lower bound $\lambda_{\mathcal{K}_1}^{(7)} \ge 4389961/1000000 = 4.389961$ (yielding $\mathrm{cr}(K_{7,n}) \ge 2.1949805\,n^2 - 4.5\,n$), strictly improving the classical pairwise $S_7$-commutant $\mathrm{DNN}$ limit $4.359294$ by $+0.030667$ and closing $33.9\%$ of the copositive gap below the $22$-vertex simplex witness $4.4498081148 < 4.5$. For $m=5$, we formalize universal integer sum-of-squares identities proving $\min_{x\in\Delta_6} x^\top Q_6 x = 43/22 < 2$ and $\lambda_{\mathrm{DNN}}^{(5)} = (15+2\sqrt{5})/10$, prove that $\mathcal{K}_1^{(5)} \ge 1.9545427$ closes $99.96\%$ of the pairwise-to-copositive gap, and exhibit the $K_{5,4}$ ($9 > 8$) and Woodall $K_{5,22}$ ($429 < 440$) multi-star realizability defect. For $m=6$, we prove an exact $\mathrm{CP}$ ceiling of $3$ via a $7$-vertex SOS decomposition while demonstrating a genuine level-1 SOS barrier $\lambda_{\mathcal{K}_1}^{(6)} \in [2.978210, 2.978218] < 3$ ($54.7\%$ gap closure). All claims are independently checked by a zero-float AST-pure verifier across 16 SHA-256 certificates (\texttt{C01}--\texttt{C16}), 61 \texttt{pytest} cases, and \texttt{Init}-only Lean~4.36.0 proofs (\texttt{0 sorry}, \texttt{0 Classical.choice}, \texttt{0 Mathlib}).
+\end{abstract}
+
+\section{Introduction}
+Zarankiewicz's crossing number conjecture~\cite{zarankiewicz1954,guy1969} posits that the planar crossing number of the complete bipartite graph $K_{m,n}$ equals
+\begin{equation}\label{eq:zarankiewicz}
+Z(m,n) := \left\lfloor \frac{m}{2}\right\rfloor \left\lfloor \frac{m-1}{2}\right\rfloor \left\lfloor \frac{n}{2}\right\rfloor \left\lfloor \frac{n-1}{2}\right\rfloor.
+\end{equation}
+While Kleitman~\cite{kleitman1970} established $\mathrm{cr}(K_{m,n}) = Z(m,n)$ for all $m \le 6$ and Woodall~\cite{woodall1993} settled $K_{7,7}$ and $K_{7,9}$, the general case $m \ge 7$ remains open. Following de~Klerk, Maharry, Pasechnik, Richter, and Salazar~\cite{deklerk2006}, every good drawing of $K_{m,n}$ induces a cyclic ordering $\sigma_v \in C_m\backslash S_m$ of the $m$ edges incident to each $v \in B$, and each pair $\{u,v\} \subseteq B$ crosses at least $Q^{(m)}_{\sigma_u,\sigma_v}$ times, where $Q^{(m)}_{ij}$ is the minimum adjacent-swap Cayley distance between $\sigma_i$ and the reversed cyclic permutation $\mathrm{rev}(\sigma_j)$. Summing over all $\binom{n}{2}$ pairs yields the quadratic lower bound
+\begin{equation}\label{eq:quad-lb}
+\mathrm{cr}(K_{m,n}) \ge \frac{1}{2}\!\left(x^\top Q^{(m)} x - Z(m,2)\, n\right) \ge \frac{\mathrm{CP}(Q^{(m)})}{2}\, n^2 - \frac{Z(m,2)}{2}\, n,
+\end{equation}
+where $x \in \Delta_N$ with $N = (m-1)!$ counts fractional star multiplicities and $\mathrm{CP}(Q^{(m)}) := \min_{x \in \Delta_N} x^\top Q^{(m)} x$.
+
+Because $\mathrm{CP}(Q^{(m)})$ is NP-hard in general, de~Klerk et~al.~\cite{deklerk2006,deklerk2007} exploited the regular $*$-representation of the symmetric group commutant $S_m$ to solve the pairwise doubly nonnegative ($\mathrm{DNN}$) relaxation $\min\{\langle Q^{(m)}, X\rangle : \langle J, X\rangle = 1,\, X \ge 0,\, X \succeq 0\}$. In this work we push both upward and structural analysis to Parrilo's level-1 inner copositive hierarchy $\mathcal{K}_1^{(m)}$~\cite{parrilo2000} and exact integer sum-of-squares ($\mathrm{SOS}$) certificates for $m \in \{4,5,6,7\}$. Our primary contributions are:
+\begin{enumerate}
+    \item \textbf{Tight Hierarchy Separation for $m=4,5,6,7$:} We compute and certify exact rational bounds satisfying $\mathrm{DNN}(Q^{(m)}) \le \mathcal{K}_1^{(m)} \le \mathrm{CP}(Q^{(m)}) \le Z(m,2)/2$ (\texttt{C04}--\texttt{C14}, \texttt{C16}), with strict $\mathrm{DNN} < \mathcal{K}_1$ separation for $m=5,6,7$ and strict $\mathcal{K}_1^{(6)} < \mathrm{CP}(Q^{(6)}) = 3$ level-1 SOS separation at $m=6$.
+    \item \textbf{Breaking the $m=7$ Pairwise $\mathrm{DNN}$ Barrier:} Using $C_7$-DFT symmetry reduction ($720\times 720 \mapsto [108,102,102,102]$) and an exact embedding theorem showing any pairwise $\mathrm{DNN}$ dual $Z_{\mathrm{DNN}}$ is iteration-zero feasible for $\mathcal{K}_1$, we obtain a certified rational lower bound $\lambda_{\mathcal{K}_1}^{(7)} \ge 4389961/1000000 = 4.389961$, improving the $S_7$-commutant $\mathrm{DNN}$ bound $4.359294$ by $+0.030667$ and establishing $\mathrm{cr}(K_{7,n}) \ge 2.1949805\,n^2 - 4.5\,n$.
+    \item \textbf{Exact Algebraic Witnesses and Multi-Star Obstructions:} We formalize universal integer SOS identities in \texttt{Init}-only Lean~4.36.0 proving $\mathrm{CP}(Q^{(5)}) \le 43/22 < 2$ on a $6$-vertex support $Q_6$, $\mathrm{CP}(Q^{(6)}) = 3$ on $Q_7$, $\lambda_{\mathrm{DNN}}^{(5)} = (15+2\sqrt{5})/10$ via $20x^2-60x+41=0$, and the $K_{5,22}$ ($429 < 440 = Z(5,22)$) pairwise realizability deficit.
+\end{enumerate}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{fig1_hierarchy_barriers.png}
+\caption{Normalized crossing density ratios $\lambda / (Z(m,2)/2)$ (left) and excess over pairwise $\mathrm{DNN}$ (right) across $m=4,5,6,7$ from certificates \texttt{C04}--\texttt{C16}. Level-1 Parrilo $\mathcal{K}_1$ strictly separates from $\mathrm{DNN}$ for all $m \ge 5$ and clears $4.389961$ at $m=7$.}
+\label{fig:hierarchy}
+\end{figure}
+
+\section{Cyclic Crossing Metric, Symmetries, and \texorpdfstring{$Z_{\mathrm{DNN}} \hookrightarrow \mathcal{K}_1$}{Z\_DNN to K\_1} Embedding}
+Let $\mathcal{C}_m$ denote the $(m-1)!$ cyclic permutations of $\{0,1,\dots,m-1\}$ normalized with $0$ first. Adjacent cyclic transpositions define a Cayley graph of diameter $\max_{i,j} Q^{(m)}_{ij} = Z(m,2) = \lfloor m/2\rfloor \lfloor(m-1)/2\rfloor$. For $m=4,5,6,7$, the ambient dimensions, symmetric $S_m$-commutant pair-orbit counts $d_{\mathrm{sym}}$, level-1 triple-orbit counts $K_1^{(m)}$, and cyclic-group Fourier block dimensions are summarized in Table~\ref{tab:invariants} (\texttt{C03}).
+
+\begin{table}[ht]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3.6pt}
+\caption{Combinatorial and symmetry-reduction invariants of $Q^{(m)}$ (\texttt{C03}).}
+\label{tab:invariants}
+\begin{tabular}{ccccccc}
+\toprule
+$m$ & $N=(m-1)!$ & $d_{\mathrm{sym}}$ & Triple Orbits $K_1^{(m)}$ & Unique $C_m$-DFT Block Dims & $Z(m,2)$ & Target $Z(m,2)/2$ \\
+\midrule
+4 & 6   & 3  & 5       & $[3, 1, 1]$         & 2 & 1.0 \\
+5 & 24  & 7  & 27      & $[8, 4, 4]$         & 4 & 2.0 \\
+6 & 120 & 19 & 431     & $[24, 18, 20, 18]$  & 6 & 3.0 \\
+7 & 720 & 71 & 12{,}419 & $[108, 102, 102, 102]$ & 9 & 4.5 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Parrilo's level-1 copositive relaxation $\mathcal{K}_1^{(m)}$ enforces $x_a (\sum_{b,c} Q^{(m)}_{bc} x_b x_c) \in \Sigma[x]$ by writing the symmetrized cubic form $(\sum_k x_k) (x^\top Q^{(m)} x)$ modulo $S_m$-permutation invariance of triples $(0,b,c)$ and cyclic relabeling $C_m$. Partitioning $[0..N-1]^2$ into the $K_1^{(m)}$ orbits $\mathcal{O}_k$ generated by $(b,c) \sim (c,b)$, $(b,c) \sim (b^{-1}, b^{-1}c)$, $(b,c) \sim (c^{-1}, c^{-1}b)$, and $v \mapsto v+1 \pmod m$ yields normalized class matrices $E_k$ ($\sum_{b,c}(E_k)_{bc}=1$) and mean triple costs $q_k = \frac{1}{|\mathcal{O}_k|}\sum_{(b,c)\in\mathcal{O}_k} \frac{Q_{0b}+Q_{0c}+Q_{bc}}{3}$.
+Primal-dual pairs over $\mathcal{K}_1^{(m)}$ read:
+\begin{equation}\label{eq:k1-primal-dual}
+\min_{w \in \Delta_{K}} \Big\{\sum_{k=0}^{K-1} q_k w_k : \sum_{k=0}^{K-1} w_k E_k \succeq 0\Big\}
+\;=\;
+\max_{S \succeq 0,\, C_m\text{-inv.}} \min_{0 \le k < K} \Big(q_k - \langle E_k, S\rangle\Big).
+\end{equation}
+
+\begin{theorem}[Exact $Z_{\mathrm{DNN}} \hookrightarrow \mathcal{K}_1$ Dual Embedding]\label{thm:dnn-embed}
+Let $(Z, \lambda_{\mathrm{DNN}})$ be any $S_m$-invariant feasible dual pair for the pairwise $\mathrm{DNN}$ problem, i.e., $Z \succeq 0$ and $Q^{(m)}_{ij} - Z_{ij} \ge \lambda_{\mathrm{DNN}}$ for all $i,j$. Setting $S^{(0)} := Z \succeq 0$ in \eqref{eq:k1-primal-dual} yields a $C_m$-invariant feasible dual achieving $\min_k (q_k - \langle E_k, Z\rangle) \ge \lambda_{\mathrm{DNN}}$.
+\end{theorem}
+\begin{proof}
+Since $Z$ is left-$S_m$-invariant and symmetric, for every representative $(b,c)$ and its triple-orbit partners $(b^{-1}, b^{-1}c)$ and $(c^{-1}, c^{-1}b)$, invariance gives $Z_{b^{-1}, b^{-1}c} = Z_{0,c}$ and $Z_{c^{-1}, c^{-1}b} = Z_{0,b}$, while cyclic shifts preserve entries identically. Averaging over $\mathcal{O}_k$ therefore gives $\langle E_k, Z\rangle = \frac{1}{|\mathcal{O}_k|}\sum_{(b,c)\in\mathcal{O}_k} \frac{Z_{0b}+Z_{0c}+Z_{bc}}{3}$, so
+$q_k - \langle E_k, Z\rangle = \frac{1}{|\mathcal{O}_k|}\sum_{(b,c)\in\mathcal{O}_k} \frac{(Q_{0b}-Z_{0b})+(Q_{0c}-Z_{0c})+(Q_{bc}-Z_{bc})}{3} \ge \lambda_{\mathrm{DNN}}$.
+\end{proof}
+
+Furthermore, an explicit strictly positive definite primal seed for interior-point barrier optimization of \eqref{eq:k1-primal-dual} holds for all $m \ge 2$ via the $a=0$ marginal slice of the $\mathrm{Dirichlet}(1,\dots,1)$ triple moment tensor:
+\[
+X^{\mathrm{init}}_{bc} := \frac{\mu(0,b,c)}{(N+1)(N+2)}, \qquad \mu(0,b,c) \in \{6\text{ if }b=c=0;\; 2\text{ if two indices match};\; 1\text{ otherwise}\},
+\]
+which is simultaneously strictly positive definite (as a positively weighted integral $\int_{\Delta_N} x_0 x x^\top d\nu$) and constant across every triple orbit $\mathcal{O}_k$.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{fig2_extremal_submatrices_dft.png}
+\caption{Left: Exact $m=5$ copositive extremal submatrix $Q_6$ supported on $\{\mathrm{id}\} \cup N_1(\mathrm{id})$ attaining minimum $43/22 < 2$. Right: Logarithmic growth of ambient dimension $N=(m-1)!$, triple classes $K_1^{(m)}$, and maximal $C_m$-DFT PSD block sizes ($\max=108$ at $m=7$).}
+\label{fig:submatrices-dft}
+\end{figure}
+
+\section{Main Certified Results Across \texorpdfstring{$m \in \{4,5,6,7\}$}{m in \{4,5,6,7\}}}
+Table~\ref{tab:main-bounds} compiles the verified exact rational bounds (\texttt{C04}--\texttt{C16}) certified via integer Gershgorin dominance $S^2 A_{\mathrm{int}} - L_{\mathrm{int}}^2 \succ 0$ on $C_m$-orbit representatives.
+
+\begin{table}[ht]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3.0pt}
+\caption{Exact-$\mathbb{Q}$ certified bounds across hierarchy levels (\texttt{C04}--\texttt{C14}, \texttt{C16}).}
+\label{tab:main-bounds}
+\begin{tabular}{cccccc}
+\toprule
+$m$ & $\mathrm{DNN}(Q^{(m)})$ lower & Parrilo $\mathcal{K}_1^{(m)}$ lower (ours) & $\mathrm{CP}(Q^{(m)})$ upper witness & $Z(m,2)/2$ & Ratio $\mathcal{K}_1 / (Z/2)$ \\
+\midrule
+4 & $0.9999997$ & $0.99999997$ & $1$ & $1.0$ & $1.0000$ \\
+5 & $1.94721352$ ($\frac{15+2\sqrt{5}}{10}$) & $1.9545427$ & $43/22 \approx 1.9545455$ & $2.0$ & $0.9773$ \\
+6 & $2.9519120$ & $2.9782100$ & $3$ & $3.0$ & $0.9927$ \\
+7 & $4.3592940$ & $\mathbf{4.3899610}$ & $\le 4.4498081$ & $4.5$ & $\mathbf{0.9755}$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Exact \texorpdfstring{$\mathbb{Q}(\sqrt{5})$}{Q(sqrt(5))} Analysis, \texorpdfstring{$43/22 < 2$}{43/22 < 2}, and Multi-Star Realizability Defect at \texorpdfstring{$m=5$}{m=5}}
+At $m=5$ ($N=24$, $d_{\mathrm{sym}}=7$), the pairwise $\mathrm{DNN}$ dual minimum equals $(15+2\sqrt{5})/10 \approx 1.9472135955$, annihilating the minimal polynomial $20x^2 - 60x + 41 = 0$ (\texttt{C05}; formalized in Lean~4.36.0 as \texttt{m5\_dnn\_minimal\_poly}). Restricting to the $6$-element ball $B_1(\mathrm{id}) = \{\mathrm{id}\} \cup N_1(\mathrm{id})$ gives the exact submatrix $(Q_6)_{00}=4$, $(Q_6)_{0j}=1$, $(Q_6)_{jj}=4$, $(Q_6)_{jk}=2$ ($1 \le j\neq k \le 5$).
+
+\begin{theorem}[Universal $Q_6$ and $Q_7$ Quadratic Minimums]\label{thm:q6-q7}
+For all $v=(v_0,v_1,\dots,v_5)\in\mathbb{R}^6$ with $s=\sum_{i=1}^5 v_i$,
+\begin{equation}\label{eq:q6-sos}
+110\, v^\top Q_6 v - 215 (v_0+s)^2 = 44\!\left(5\sum_{i=1}^5 v_i^2 - s^2\right) + (15 v_0 - 7 s)^2 \ge 0,
+\end{equation}
+so $\min_{x\in\Delta_6} x^\top Q_6 x = 43/22 < 2$, uniquely attained at $x^* = (7/22, 3/22, \dots, 3/22)$. Similarly, on the $m=6$ ball $B_1(\mathrm{id})$ of size $7$ ($Q_7$: diagonal $6$, $(0,j)=1$, off-diagonal $4$),
+\begin{equation}\label{eq:q7-sos}
+3\, v^\top Q_7 v - 9 (v_0+s)^2 = (3 v_0 - 2 s)^2 + \left(6\sum_{i=1}^6 v_i^2 - s^2\right) \ge 0,
+\end{equation}
+proving $\mathrm{CP}(Q^{(6)}) = 3$ identically at $x^* = (2/5, 1/10, \dots, 1/10)$ (\texttt{C06}, \texttt{C10}).
+\end{theorem}
+
+Solving \eqref{eq:k1-primal-dual} at $m=5$ (\texttt{C08}) yields $\lambda_{\mathcal{K}_1}^{(5)} \ge 19545427/10000000 = 1.9545427 > 1.94721352$, closing $99.96\%$ of the gap to $43/22$. Moreover, all $24^3 = 13{,}824$ triples $(i,j,k)$ at $m=5$ have even sum $Q_{ij}+Q_{jk}+Q_{ki} \in \{4,6,8,10,12\}$, explaining parity constraints, while evaluating $K_{5,4}$ across all $4$-multisets of $B_1(\mathrm{id})$ yields minimum $9 > 8 = Z(5,4)$ even as the Woodall $n=22$ weight vector $(7,3,3,3,3,3)$ gives naive pairwise sum $429 < 440 = Z(5,22)$ (\texttt{C07}, Figure~\ref{fig:realizability}). Because Kleitman proved $\mathrm{cr}(K_{5,22})=440$, this formally separates pairwise star sums from realizable multi-star planar drawings for $n \ge 12$.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{fig3_realizability_and_drawings.png}
+\caption{Left: Multi-star pairwise crossing excess over $Z(5,n)$ on $Q_6$, transitioning from $+1$ ($9>8$) at $K_{5,4}$ to $-11$ ($429<440$) at Woodall $K_{5,22}$ (\texttt{C07}). Right: Exact integer Zarankiewicz straight-line drawing of $K_{5,4}$ with $8=Z(5,4)$ verified crossings (\texttt{C15}).}
+\label{fig:realizability}
+\end{figure}
+
+\subsection{Level-1 SOS Barrier at \texorpdfstring{$m=6$}{m=6} and Improved Lower Bound at \texorpdfstring{$m=7$}{m=7}}
+Even though $\mathrm{CP}(Q^{(6)}) = 3$ has zero copositive gap at $m=6$, synchronized interior-point primal-dual solves of \eqref{eq:k1-primal-dual} yield $\lambda_{\mathcal{K}_1}^{(6)} \in [2.9782100, 2.9782172]$ (\texttt{C11}), proving a non-zero $0.02178$ level-1 SOS barrier below $3$ while still lifting $\mathrm{DNN}(Q^{(6)}) \ge 2.951912$ by $+0.026298$ ($54.7\%$ of the gap).
+
+At $m=7$ ($N=720$, $K=12{,}419$), direct primal second-order barrier methods are memory-prohibitive, so we apply $C_7$-DFT homotopy accelerated gradient ascent ($\tau : 0.008 \to 0.0025 \to 0.0008$) to the smoothed dual objective $f_\tau(S) = \min_k(q_k - \langle E_k, S\rangle) - \tau \log \sum_k \exp(-(q_k - \langle E_k, S\rangle - m_{\min})/\tau)$ over the four Hermitian PSD blocks $[108,102,102,102]$, initialized strictly at $S_0 = Z_{\mathrm{DNN}}^{(7)}$ via Theorem~\ref{thm:dnn-embed}. Quantizing and certifying via $C_7$-orbit integer Gershgorin dominance (\texttt{C14}) yields:
+
+\begin{theorem}[Certified Parrilo $\mathcal{K}_1^{(7)}$ Crossing Bound for $K_{7,n}$]\label{thm:m7-bound}
+The exact integer dual matrix in \texttt{C14} satisfies $S^{(7)} \succ 0$ and $q_k - \langle E_k, S^{(7)}\rangle \ge 4389961/1000000 = 4.389961$ across all $12{,}419$ triple orbits, strictly exceeding the $S_7$-commutant $\mathrm{DNN}$ dual \texttt{C12} ($2179647/500000 = 4.359294$). Consequently, for every $n \ge 3$,
+\[
+\mathrm{cr}(K_{7,n}) \ge \frac{4389961}{2000000}\, n^2 - \frac{9}{2}\, n \approx 2.1949805\, n^2 - 4.5\, n,
+\]
+and via bipartite double-counting (\texttt{C02}), $\mathrm{cr}(K_{m,n}) \ge \frac{m(m-1)}{42}(2.1949805\,n^2 - 4.5\,n)$ for $m \ge 7$. Conversely, the $22$-vertex rational simplex vector in \texttt{C13} satisfies $x^\top Q^{(7)} x = 11124520287/2500000000 = 4.4498081148 < 4.5$, bounding the copositive ceiling of pairwise quadratic relaxations at $m=7$.
+\end{theorem}
+
+\section{Formal Verification and Reproducibility}
+All key results are formalized in pure \texttt{Init}-only Lean~4.36.0 (\texttt{-DwarningAsError=true}) with zero \texttt{sorry}, zero \texttt{Mathlib}, and zero \texttt{Classical.choice} (axiom footprints restricted to \texttt{[propext, Quot.sound]} or empty):
+\begin{itemize}
+    \item \emph{Combinatorial \& Quadratic Defects:} \texttt{zarankiewicz\_symm}, \texttt{cauchy\_schwarz\_5},\\
+    \texttt{cauchy\_schwarz\_6}, and \texttt{zarankiewicz\_layer\_split\_double}.
+    \item \emph{Universal SOS \& Minimal Polynomials:} \texttt{q6\_43\_22\_universal},\\
+    \texttt{q7\_3\_universal}, and \texttt{m5\_dnn\_minimal\_poly}.
+    \item \emph{Matrix Soundness \& Certificates:} \texttt{psd\_from\_gram\_decomp}, \texttt{q6\_shifted\_psd\_certified},\\
+    \texttt{hierarchy\_rationals\_certified}, and \texttt{woodall\_k5\_realizability\_obstruction}.
+\end{itemize}
+In parallel, our Python verifier (\texttt{verify\_zarankiewicz.py}) passes AST purity inspection (zero float literals, zero \texttt{float()}, zero \texttt{ast.Div}) and certifies all 16 SHA-256 certificates (\texttt{C01}--\texttt{C16}) across 61 \texttt{pytest} cases. Full source, scripts, and certificates are openly released under the MIT license.
+
+\bibliographystyle{plain}
+\bibliography{references}
+\end{document}
