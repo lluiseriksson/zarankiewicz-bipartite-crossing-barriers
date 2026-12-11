@@ -59,12 +59,12 @@ def main():
     ax1.bar(x - w, dnn, width=w, color="#4C72B0", label=r"Pairwise $S_m$-DNN")
     ax1.bar(x, k1, width=w, color="#DD8452", label=r"Parrilo $\mathcal{K}_1^{(m)}$ ($C_m$-DFT, ours)")
     ax1.bar(x + w, qp, width=w, color="#55A868", label=r"SimplexQP / $\mathrm{CP}$ upper")
-    ax1.axhline(1.0, color="#222222", linestyle="--", linewidth=1.2, label=r"Zarankiewicz target $Z(m,2)/2$")
+    ax1.axhline(1.0, color="#222222", linestyle="--", linewidth=1.2, label=r"Zarankiewicz target $z(m)/2$")
     ax1.set_xticks(x)
     ax1.set_xticklabels([f"m = {m}" for m in ms])
     ax1.set_ylim(0.955, 1.008)
-    ax1.set_ylabel(r"Normalized Crossing Ratio $\lambda / (Z(m,2)/2)$")
-    ax1.set_title(r"Hierarchy Separation: $\mathrm{DNN} \leq \mathcal{K}_1 \leq \mathrm{CP} \leq Z/2$")
+    ax1.set_ylabel(r"Normalized Crossing Ratio $\lambda / (z(m)/2)$")
+    ax1.set_title(r"Hierarchy Separation: $\mathrm{DNN} \leq \mathcal{K}_1 \leq \mathrm{CP} \leq z(m)/2$")
     ax1.legend(loc="lower left", frameon=True)
     ax1.grid(axis="y", alpha=0.25)
 
@@ -83,7 +83,7 @@ def main():
     qp_gain = [1000.0 * (q - b) for q, b in zip(qp_raw, dnn_raw)]
     z_gap = [1000.0 * (z - b) for z, b in zip(zt, dnn_raw)]
 
-    ax2.bar(x - 0.18, z_gap, width=0.24, color="#C8C8C8", label=r"Total gap $Z(m,2)/2 - \mathrm{DNN}$ ($\times 10^{-3}$)")
+    ax2.bar(x - 0.18, z_gap, width=0.24, color="#C8C8C8", label=r"Total gap $z(m)/2 - \mathrm{DNN}$ ($\times 10^{-3}$)")
     ax2.bar(x + 0.06, qp_gain, width=0.24, color="#55A868", label=r"$\mathrm{CP} - \mathrm{DNN}$ ($\times 10^{-3}$)")
     ax2.bar(x + 0.30, k1_gain, width=0.24, color="#DD8452", label=r"$\mathcal{K}_1 - \mathrm{DNN}$ ($\times 10^{-3}$)")
     ax2.set_xticks(x)
@@ -124,11 +124,16 @@ def main():
     ax2.semilogy(ms_sym, max_blk, "s-", lw=2, color="#DD8452", label=r"Max $C_m$-DFT PSD block size")
     ax2.semilogy(ms_sym, k_vals, "^--", lw=2, color="#8172B3", label=r"Triple-orbit classes $K_1^{(m)}$")
     for m_v, n_v, b_v, k_v in zip(ms_sym, n_vals, max_blk, k_vals):
-        ax2.text(m_v - 0.12 if m_v == 4 else m_v, n_v * (1.38 if m_v <= 5 else 1.25), f"{n_v}", ha="center", fontsize=8.5, color="#2C4A80")
-        ax2.text(m_v, b_v * 0.62, f"{b_v}", ha="center", fontsize=8.5, color="#A04010")
-        ax2.text(m_v + (0.14 if m_v == 4 else 0.0), k_v * (0.62 if m_v == 4 else (1.55 if m_v == 5 else 1.32)), f"{k_v}", ha="center", fontsize=8.5, color="#504080")
+        n_x = m_v - 0.08 if m_v in (4, 5) else m_v
+        n_y = n_v * 1.45 if m_v == 4 else (n_v * 0.62 if m_v == 5 else n_v * 1.25)
+        k_x = m_v + 0.14 if m_v == 4 else (m_v + 0.08 if m_v == 5 else m_v)
+        k_y = k_v * 0.72 if m_v == 4 else (k_v * 1.58 if m_v == 5 else k_v * 1.35)
+        ax2.text(n_x, n_y, f"{n_v}", ha="center", va="center", fontsize=8.5, color="#2C4A80")
+        ax2.text(m_v, b_v * 0.56, f"{b_v}", ha="center", va="center", fontsize=8.5, color="#A04010")
+        ax2.text(k_x, k_y, f"{k_v}", ha="center", va="center", fontsize=8.5, color="#504080")
     ax2.set_xticks(ms_sym)
-    ax2.set_ylim(1.8, 30000)
+    ax2.set_xlim(3.68, 7.28)
+    ax2.set_ylim(1.2, 40000)
     ax2.set_xlabel(r"Part size $m$ in $K_{m,n}$")
     ax2.set_ylabel("Matrix / Orbit Dimension (log scale)")
     ax2.set_title(r"$C_m$-DFT Block Compression vs Triple Class Growth")
@@ -192,7 +197,7 @@ def main():
                         crossings.append(pt)
     if crossings:
         cx, cy = zip(*crossings)
-        ax2.scatter(cx, cy, color="#E03030", s=45, marker="x", lw=1.8, zorder=4, label=f"Crossings ({len(crossings)} = Z(5,4))")
+        ax2.scatter(cx, cy, color="#E03030", s=45, marker="x", lw=1.8, zorder=4, label=rf"Crossings (${len(crossings)} = Z(5,4)$)")
     ax2.scatter([p[0] for p in A_pts], [p[1] for p in A_pts], color="#1B5E20", s=70, zorder=5, label=r"Part $A$ ($|A|=5$)")
     ax2.scatter([p[0] for p in B_pts], [p[1] for p in B_pts], color="#0D47A1", s=70, marker="s", zorder=5, label=r"Part $B$ ($|B|=4$)")
     ax2.set_title(r"Verified Optimal Zarankiewicz Drawing $K_{5,4}$ ($\mathrm{cr}=8$)")

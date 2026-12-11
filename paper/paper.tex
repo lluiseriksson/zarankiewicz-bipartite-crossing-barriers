@@ -35,28 +35,28 @@ Zarankiewicz's crossing number conjecture~\cite{zarankiewicz1954,guy1969} posits
 \begin{equation}\label{eq:zarankiewicz}
 Z(m,n) := \left\lfloor \frac{m}{2}\right\rfloor \left\lfloor \frac{m-1}{2}\right\rfloor \left\lfloor \frac{n}{2}\right\rfloor \left\lfloor \frac{n-1}{2}\right\rfloor.
 \end{equation}
-While Kleitman~\cite{kleitman1970} established $\mathrm{cr}(K_{m,n}) = Z(m,n)$ for all $m \le 6$ and Woodall~\cite{woodall1993} settled $K_{7,7}$ and $K_{7,9}$, the general case $m \ge 7$ remains open. Following de~Klerk, Maharry, Pasechnik, Richter, and Salazar~\cite{deklerk2006}, every good drawing of $K_{m,n}$ induces a cyclic ordering $\sigma_v$ of the $m$ edges incident to each $v \in B$, identified via the canonical $0$-first representative in the coset space $S_m / C_m$ (stabilized by $\mathrm{Stab}_{S_m}(0) \cong S_{m-1}$). Each pair $\{u,v\} \subseteq B$ crosses at least $Q^{(m)}_{\sigma_u,\sigma_v}$ times, where $Q^{(m)}_{ij}$ is the minimum adjacent-swap Cayley distance between $\sigma_i$ and the reversed cyclic permutation $\mathrm{rev}(\sigma_j)$. Summing over all $\binom{n}{2}$ pairs gives
+While Kleitman~\cite{kleitman1970} established $\mathrm{cr}(K_{m,n}) = Z(m,n)$ for all $m \le 6$ and Woodall~\cite{woodall1993} settled $K_{7,7}$ and $K_{7,9}$, the general case $m \ge 7$ remains open. Following de~Klerk, Maharry, Pasechnik, Richter, and Salazar~\cite{deklerk2006}, every good drawing of $K_{m,n}$ induces a cyclic ordering $\sigma_v$ of the $m$ edges incident to each $v \in B$, identified via the canonical $0$-first transversal $\mathrm{Stab}_{S_m}(0) \cong S_{m-1}$ of the coset space $S_m / C_m$. Each pair $\{u,v\} \subseteq B$ crosses at least $Q^{(m)}_{\sigma_u,\sigma_v}$ times, where $Q^{(m)}_{ij}$ is the minimum adjacent-swap Cayley distance between $\sigma_i$ and the reversed cyclic permutation $\mathrm{rev}(\sigma_j)$, bounded above by the single-star crossing parameter $z(m) := \lfloor m/2\rfloor\lfloor (m-1)/2\rfloor = Z(m,3)$. Summing over all $\binom{n}{2}$ pairs gives
 \begin{equation}\label{eq:quad-lb}
-\mathrm{cr}(K_{m,n}) \ge \frac{1}{2}\!\left(n^2\, x^\top Q^{(m)} x - Z(m,2)\, n\right) \ge \frac{\mathrm{CP}(Q^{(m)})}{2}\, n^2 - \frac{Z(m,2)}{2}\, n,
+\mathrm{cr}(K_{m,n}) \ge \frac{1}{2}\!\left(n^2\, x^\top Q^{(m)} x - z(m)\, n\right) \ge \frac{\mathrm{CP}(Q^{(m)})}{2}\, n^2 - \frac{z(m)}{2}\, n,
 \end{equation}
-where $x \in \Delta_N$ with $N = (m-1)!$ counts normalized star multiplicities and $\mathrm{CP}(Q^{(m)}) := \min_{x \in \Delta_N} x^\top Q^{(m)} x$.
+where $x \in \Delta_N := \{x \in \mathbb{R}_{\ge 0}^N : \sum_{a=0}^{N-1} x_a = 1\}$ with $N = (m-1)!$ counts normalized star multiplicities and $\mathrm{CP}(Q^{(m)}) := \min_{x \in \Delta_N} x^\top Q^{(m)} x$.
 
 Because $\mathrm{CP}(Q^{(m)})$ is NP-hard in general, de~Klerk et~al.~\cite{deklerk2006,deklerk2007} exploited the regular $*$-representation of the $S_m$ commutant to solve the pairwise doubly nonnegative ($\mathrm{DNN}$) relaxation $\min\{\langle Q^{(m)}, X\rangle : \langle J, X\rangle = 1,\, X \ge 0,\, X \succeq 0\}$, and Brosch and Polak~\cite{brosch2024} recently extended higher-part flag/SDP relaxations up to $m=10\dots 13$. Here we isolate Parrilo's level-1 inner copositive cone $\mathcal{K}_1^{(m)}$~\cite{parrilo2000,deklerk2002} and exact integer sum-of-squares ($\mathrm{SOS}$) certificates for $m \in \{4,5,6,7\}$. Our primary contributions are:
 \begin{enumerate}
-    \item \textbf{Tight Hierarchy Separation for $m=4,5,6,7$:} We compute and certify exact rational bounds satisfying $\mathrm{DNN}(Q^{(m)}) \le \mathcal{K}_1^{(m)} \le \mathrm{CP}(Q^{(m)}) \le Z(m,2)/2$ (\texttt{C04}--\texttt{C14}, \texttt{C16}), with strict $\mathrm{DNN} < \mathcal{K}_1$ separation for $m=5,6,7$ and a paired primal-dual certificate (\texttt{C11}) proving a strict level-1 SOS barrier $\lambda_{\mathcal{K}_1}^{(6)} \in [2.9782100, 2.9794375] < 3$ at $m=6$.
+    \item \textbf{Tight Hierarchy Separation for $m=4,5,6,7$:} We compute and certify exact rational bounds satisfying $\mathrm{DNN}(Q^{(m)}) \le \mathcal{K}_1^{(m)} \le \mathrm{CP}(Q^{(m)}) \le z(m)/2$ (\texttt{C04}--\texttt{C14}, \texttt{C16}), with strict $\mathrm{DNN} < \mathcal{K}_1$ separation for $m=5,6,7$ and a paired primal-dual certificate (\texttt{C11}) proving a strict level-1 SOS barrier $\lambda_{\mathcal{K}_1}^{(6)} \in [2.9782100, 2.9794375] < 3$ at $m=6$.
     \item \textbf{Breaking the $m=7$ Pairwise $\mathrm{DNN}$ Barrier:} Using $C_7$-DFT symmetry reduction ($720\times 720 \mapsto [108,102,102,102]$) and an exact embedding theorem showing any pairwise $\mathrm{DNN}$ dual $Z_{\mathrm{DNN}}$ is iteration-zero feasible for $\mathcal{K}_1$, we obtain a certified rational lower bound $\lambda_{\mathcal{K}_1}^{(7)} \ge 4389961/1000000 = 4.389961$, improving the fixed-$m=7$ $S_7$-commutant $\mathrm{DNN}$ bound $4.359294$ by $+0.030667$ and establishing $\mathrm{cr}(K_{7,n}) \ge 2.1949805\,n^2 - 4.5\,n$.
-    \item \textbf{Exact SOS Witnesses, Lean Lemmas, and Multi-Star Obstructions:} We formalize universal integer SOS identities in \texttt{Init}-only Lean~4.36.0 proving $\mathrm{CP}(Q^{(5)}) \le 43/22 < 2$ on $Q_6$, $\mathrm{CP}(Q^{(6)}) \le 3$ on $Q_7$, exact scaled-Gram PSD soundness (\texttt{psd\_from\_gram\_decomp}), and arithmetic comparisons on the certified fractions, while certifying the $K_{5,22}$ ($429 < 440 = Z(5,22)$) pairwise realizability deficit.
+    \item \textbf{Exact SOS Witnesses, Lean Lemmas, and Multi-Star Obstructions:} We formalize universal integer SOS identities in \texttt{Init}-only Lean~4.36.0 proving $\min_{\Delta_6} Q_6 = 43/22 < 2$ and $\min_{\Delta_7} Q_7 \le 3$ for the quadratic forms \texttt{Q6Form} and \texttt{Q7Form}, exact scaled-Gram PSD soundness (\texttt{psd\_from\_gram\_decomp}), and arithmetic comparisons on the certified fractions, while principal submatrix embedding into $Q^{(5)}, Q^{(6)}$ and $K_{5,22}$ ($429 < 440 = Z(5,22)$) pairwise realizability deficits are verified in exact $\mathbb{Q}$.
 \end{enumerate}
 
 \begin{figure}[t]
 \centering
 \includegraphics[width=\textwidth]{fig1_hierarchy_barriers.png}
-\caption{Normalized crossing density ratios $\lambda / (Z(m,2)/2)$ (left) and excess over pairwise $\mathrm{DNN}$ (right) across $m=4,5,6,7$ from certificates \texttt{C04}--\texttt{C16}. Level-1 Parrilo $\mathcal{K}_1$ strictly separates from $\mathrm{DNN}$ for all $m \ge 5$ and clears $4.389961$ at $m=7$.}
+\caption{Normalized crossing density ratios $\lambda / (z(m)/2)$ (left) and excess over pairwise $\mathrm{DNN}$ (right) across $m=4,5,6,7$ from certificates \texttt{C04}--\texttt{C16}, where $z(m)=\lfloor m/2\rfloor\lfloor (m-1)/2\rfloor$. Level-1 Parrilo $\mathcal{K}_1$ strictly separates from $\mathrm{DNN}$ for all $m \ge 5$ and clears $4.389961$ at $m=7$.}
 \label{fig:hierarchy}
 \end{figure}
 
 \section{Cyclic Crossing Metric, Symmetries, and \texorpdfstring{$Z_{\mathrm{DNN}} \hookrightarrow \mathcal{K}_1$}{Z\_DNN to K\_1} Embedding}
-Let $\mathcal{C}_m$ denote the $(m-1)!$ $0$-first cyclic permutations in $\mathrm{Stab}_{S_m}(0) \cong S_{m-1}$ representing $S_m / C_m$. Adjacent cyclic transpositions define a Cayley graph of diameter $\max_{i,j} Q^{(m)}_{ij} = Z(m,2) = \lfloor m/2\rfloor \lfloor(m-1)/2\rfloor$. For $m=4,5,6,7$, the ambient dimensions, symmetric $S_m$-commutant pair-orbit counts $d_{\mathrm{sym}}$, level-1 triple-orbit counts $K_1^{(m)}$, and unique cyclic-group Fourier block dimensions (modulo complex conjugate pairing between frequencies $r$ and $m-r$) are given in Table~\ref{tab:invariants} (\texttt{C03}).
+Let $\mathcal{C}_m$ denote the $(m-1)!$ $0$-first cyclic permutations in $\mathrm{Stab}_{S_m}(0) \cong S_{m-1}$ indexing $S_m / C_m$. Adjacent cyclic transpositions define a Cayley graph of diameter $\max_{i,j} Q^{(m)}_{ij} = z(m) = \lfloor m/2\rfloor \lfloor(m-1)/2\rfloor$. For $m=4,5,6,7$, the ambient dimensions, symmetric $S_m$-commutant pair-orbit counts $d_{\mathrm{sym}}$, level-1 triple-orbit counts $K_1^{(m)}$, and unique cyclic-group Fourier block dimensions (modulo complex conjugate pairing between frequencies $r$ and $m-r$) are given in Table~\ref{tab:invariants} (\texttt{C03}).
 
 \begin{table}[ht]
 \centering
@@ -66,7 +66,7 @@ Let $\mathcal{C}_m$ denote the $(m-1)!$ $0$-first cyclic permutations in $\mathr
 \label{tab:invariants}
 \begin{tabular}{ccccccc}
 \toprule
-$m$ & $N=(m-1)!$ & $d_{\mathrm{sym}}$ & Triple Orbits $K_1^{(m)}$ & Unique $C_m$-DFT Block Dims & $Z(m,2)$ & Target $Z(m,2)/2$ \\
+$m$ & $N=(m-1)!$ & $d_{\mathrm{sym}}$ & Triple Orbits $K_1^{(m)}$ & Unique $C_m$-DFT Block Dims & $z(m)$ & Target $z(m)/2$ \\
 \midrule
 4 & 6   & 3  & 5       & $[3, 1, 1]$         & 2 & 1.0 \\
 5 & 24  & 7  & 27      & $[8, 4, 4]$         & 4 & 2.0 \\
@@ -76,7 +76,7 @@ $m$ & $N=(m-1)!$ & $d_{\mathrm{sym}}$ & Triple Orbits $K_1^{(m)}$ & Unique $C_m$
 \end{tabular}
 \end{table}
 
-Parrilo's level-1 copositive relaxation $\mathcal{K}_1^{(m)}$ enforces $(\sum_a x_a)(x^\top Q^{(m)} x) \in \Sigma[x]$ by writing the symmetrized cubic form modulo left-action $S_m$-invariance on triples $(0,b,c)$ and cyclic relabeling $C_m$. Partitioning $[0..N-1]^2$ into the $K_1^{(m)}$ orbits $\mathcal{O}_k$ generated by $(b,c) \sim (c,b)$, $(b,c) \sim (b^{-1}, b^{-1}c)$, $(b,c) \sim (c^{-1}, c^{-1}b)$ inside $\mathrm{Stab}_{S_m}(0)$, and $v \mapsto v+1 \pmod m$ yields normalized class matrices $E_k$ ($\sum_{b,c}(E_k)_{bc}=1$) and mean triple costs $q_k = \frac{1}{|\mathcal{O}_k|}\sum_{(b,c)\in\mathcal{O}_k} \frac{Q_{0b}+Q_{0c}+Q_{bc}}{3}$. Primal-dual pairs over $\mathcal{K}_1^{(m)}$ read:
+Parrilo's level-1 copositive relaxation $\mathcal{K}_1^{(m)}$ certifies $x^\top (Q^{(m)} - \lambda J) x \ge 0$ on $\Delta_N$ by substituting $x_a = y_a^2$ and enforcing $(\sum_a y_a^2)\bigl(y^{\circ 2\top}(Q^{(m)} - \lambda J)y^{\circ 2}\bigr) \in \Sigma[y]$, collapsed via $\mathbb{Z}_2^N$ sign-flip grading and reduced modulo left-action $S_m$-invariance on triples $(0,b,c)$ and cyclic relabeling $C_m$. Partitioning $[0..N-1]^2$ into the $K_1^{(m)}$ orbits $\mathcal{O}_k$ generated by $(b,c) \sim (c,b)$, $(b,c) \sim (b^{-1}, b^{-1}c)$, $(b,c) \sim (c^{-1}, c^{-1}b)$ inside $\mathrm{Stab}_{S_m}(0)$, and $v \mapsto v+1 \pmod m$ yields normalized class matrices $E_k$ ($\sum_{b,c}(E_k)_{bc}=1$) and mean triple costs $q_k = \frac{1}{|\mathcal{O}_k|}\sum_{(b,c)\in\mathcal{O}_k} \frac{Q_{0b}+Q_{0c}+Q_{bc}}{3}$. Primal-dual pairs over $\mathcal{K}_1^{(m)}$ read:
 \begin{equation}\label{eq:k1-primal-dual}
 \min_{w \in \Delta_{K}} \Big\{\sum_{k=0}^{K-1} q_k w_k : \sum_{k=0}^{K-1} w_k E_k \succeq 0\Big\}
 \;=\;
@@ -95,7 +95,7 @@ Furthermore, an explicit strictly positive definite primal seed for interior-poi
 \[
 X^{\mathrm{init}}_{bc} := \frac{\mu(0,b,c)}{(N+1)(N+2)}, \qquad \mu(0,b,c) \in \{6\text{ if }b=c=0;\; 2\text{ if two indices match};\; 1\text{ otherwise}\},
 \]
-which is simultaneously strictly positive definite (as a positively weighted integral $\int_{\Delta_N} x_0 x x^\top d\nu$) and constant across every triple orbit $\mathcal{O}_k$.
+which is simultaneously strictly positive definite (as a positively weighted integral $N \int_{\Delta_N} x_0 x x^\top d\nu$ for $\nu = \mathrm{Dirichlet}(1,\dots,1)$, normalized so $\langle J, X^{\mathrm{init}}\rangle = 1$) and constant across every triple orbit $\mathcal{O}_k$.
 
 \begin{figure}[t]
 \centering
@@ -115,7 +115,7 @@ Table~\ref{tab:main-bounds} compiles the verified exact rational bounds (\texttt
 \label{tab:main-bounds}
 \begin{tabular}{cccccc}
 \toprule
-$m$ & $\mathrm{DNN}(Q^{(m)})$ lower & Parrilo $\mathcal{K}_1^{(m)}$ lower (ours) & $\mathrm{CP}(Q^{(m)})$ upper witness & $Z(m,2)/2$ & Ratio $\mathcal{K}_1 / (Z/2)$ \\
+$m$ & $\mathrm{DNN}(Q^{(m)})$ lower & Parrilo $\mathcal{K}_1^{(m)}$ lower (ours) & $\mathrm{CP}(Q^{(m)})$ upper witness & $z(m)/2$ & Ratio $\mathcal{K}_1 / (z/2)$ \\
 \midrule
 4 & $0.9999997$ & $0.99999997$ & $1$ & $1.0$ & $1.0000$ \\
 5 & $1.94721352$ ($\frac{15+2\sqrt{5}}{10}$) & $1.9545427$ & $43/22 \approx 1.9545455$ & $2.0$ & $0.9773$ \\

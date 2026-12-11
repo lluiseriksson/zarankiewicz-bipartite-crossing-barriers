@@ -1,7 +1,9 @@
 /-
 Zarankiewicz50.Bareiss
 Pure Lean 4.36.0 (Init-only, zero Mathlib, zero Classical.choice)
-Universal integer PSD certification via scaled Gram / LDL^T decomposition:
+Scaled integer Gram / LDL^T-style SOS PSD soundness module (named Bareiss.lean
+for cross-project module layout compatibility; proves scaled rational/integer Gram
+decomposition rather than fraction-free determinant elimination):
   c * A = U^T * diag(w) * U  =>  ∀ v, 0 ≤ v^T A v.
 -/
 import Zarankiewicz50.Core

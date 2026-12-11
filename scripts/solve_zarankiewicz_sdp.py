@@ -112,8 +112,10 @@ def build_Q_and_algebra(m):
                 p_rst[r, s, t] += 1
 
     L_nsym = np.zeros((d_nsym, d_nsym, d_nsym), dtype=float)
+    sqrt_sz = np.sqrt(orb_sz)
+    ratio = sqrt_sz[:, None] / sqrt_sz[None, :]
     for r in range(d_nsym):
-        L_nsym[r] = p_rst[r]
+        L_nsym[r] = p_rst[r].T * ratio
     B_mats = np.zeros((len(sym_orbits), d_nsym, d_nsym), dtype=float)
     for sid, g in enumerate(sym_orbits):
         B_mats[sid] = sum(L_nsym[r] for r in g)
@@ -314,10 +316,8 @@ def solve_k1_ipm_dirichlet(m, nodes, Q, rel, rot_perm, max_outer=36):
         lb_cur = float(np.min(q_cls - dp_real))
         if lb_cur > best_lb:
             best_lb = lb_cur; best_S = S_real.copy(); w_best = w_cur.copy()
-        if mu < 1e-4 and m == 6:
-            w_primal_mid = w_cur.copy()
         mu *= 0.45
-    return float(q_cls @ w_best), best_lb, best_S, (w_best, w_init, cls_cells)
+    return float(q_cls @ w_best), best_lb, best_S, (w_best, w_init, cls_cells, q_cls)
 
 
 def solve_m7_homotopy_fista(Q7, Z7_dnn, rel7, rot7):
@@ -347,7 +347,7 @@ def solve_m7_homotopy_fista(Q7, Z7_dnn, rel7, rot7):
     S_blks = to_blks(Z7_dnn)
     Y_blks = [Sb.copy() for Sb in S_blks]
     tk, best_rig, best_S7 = 1.0, float(np.min(Q7 - Z7_dnn)), Z7_dnn.copy()
-    for tau, n_it, step_init in [(0.008, 180, 10.0), (0.0025, 220, 3.0), (0.0008, 220, 1.0)]:
+    for tau, n_it, step_init in [(0.02, 200, 15.0), (0.005, 220, 4.0), (0.001, 220, 1.0)]:
         eta = step_init
         for loc_it in range(n_it):
             m_min, f_Y, G_blks = eval_and_grad(Y_blks, tau, need_grad=True)
@@ -411,9 +411,40 @@ def run_all_solvers():
 
     for m in [4, 5, 6]:
         nodes, Q, rel, rot_perm, _ = alg_cache[m]
-        vp, lb, S, _ = solve_k1_ipm_dirichlet(m, nodes, Q, rel, rot_perm, max_outer=36)
+        vp, lb, S, (w_best, w_init, cls_cells, q_cls) = solve_k1_ipm_dirichlet(m, nodes, Q, rel, rot_perm, max_outer=28)
         k1_res[f"S{m}"] = S
         k1_res[f"lb{m}"] = np.array([vp, lb])
+        if m == 6:
+            # Quantize strict-PD primal witness (mixed with 0.005 Dirichlet(1) seed for Gershgorin PD slack)
+            w_mix = 0.995 * w_best + 0.005 * w_init
+            w_mix /= np.sum(w_mix)
+            w_den = 10**7
+            w_int = np.maximum(np.rint(w_mix * w_den).astype(np.int64), 1)
+            w_int[int(np.argmax(w_int))] += w_den - int(np.sum(w_int))
+            sz_ints = [len(c) for c in cls_cells]
+            L_sz = 1
+            for s in set(sz_ints):
+                L_sz = math.lcm(L_sz, s)
+            N6 = len(nodes)
+            X_int = np.zeros((N6, N6), dtype=np.int64)
+            val_num = 0
+            for k, cells in enumerate(cls_cells):
+                factor = int(w_int[k]) * (L_sz // len(cells))
+                for (b, c) in cells:
+                    X_int[b, c] = factor
+                q_sum = sum(int(Q[0, b] + Q[0, c] + Q[b, c]) for b, c in cells)
+                val_num += int(w_int[k]) * q_sum * (L_sz // len(cells))
+            primal_frac = Fraction(val_num, 3 * w_den * L_sz)
+            np.savez(
+                "k1_m6_primal.npz",
+                w_int=w_int,
+                w_den=np.array([w_den]),
+                L_sz=np.array([L_sz]),
+                X_int=X_int,
+                primal_num=np.array([primal_frac.numerator]),
+                primal_den=np.array([primal_frac.denominator]),
+            )
+            print(f"K1 m=6 primal saved: {primal_frac.numerator}/{primal_frac.denominator} ({float(primal_frac):.8f})", flush=True)
         print(f"K1 IPM m={m}: primal={vp:.8f}, dual={lb:.8f} ({time.time()-t0:.1f}s)", flush=True)
     np.savez("k1_duals_m4to7.npz", **k1_res)
 

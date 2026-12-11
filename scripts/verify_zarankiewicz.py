@@ -127,6 +127,36 @@ def get_independent_metric(m):
         for b, c in cells:
             q_sum += Q[0][b] + Q[0][c] + Q[b][c]
         q_cls_exact.append(Fraction(q_sum, 3 * len(cells)))
+    row0_orb = {}
+    orbit_reps = []
+    for j in range(N):
+        if j in row0_orb:
+            continue
+        orb_j = sorted(set(rot_perm[sh][j] for sh in range(m)))
+        oid = len(orbit_reps)
+        orbit_reps.append(orb_j)
+        for k in orb_j:
+            row0_orb[k] = oid
+    trans_map = [0] * len(orbit_reps)
+    for r, rep in enumerate(orbit_reps):
+        j = rep[0]
+        cj_inv = canonical(tuple(g_inv[j][k] for k in range(m)))
+        trans_map[r] = row0_orb[idx[cj_inv]]
+    d_sym_cnt = 0
+    seen_r = set()
+    for r in range(len(orbit_reps)):
+        if r in seen_r:
+            continue
+        d_sym_cnt += 1
+        seen_r.add(r)
+        seen_r.add(trans_map[r])
+    dft_block_dims = [0] * m
+    for orb_j in orbit_reps:
+        orb_len = len(orb_j)
+        step_f = m // orb_len
+        for q_idx in range(orb_len):
+            dft_block_dims[(q_idx * step_f) % m] += 1
+
     res = {
         "N": N,
         "Q": Q,
@@ -134,6 +164,8 @@ def get_independent_metric(m):
         "cls_cells": cls_cells,
         "cell_to_cls": cell_to_cls,
         "q_cls_exact": q_cls_exact,
+        "d_sym": d_sym_cnt,
+        "dft_block_dims": dft_block_dims,
     }
     _METRIC_CACHE[m] = res
     return res
@@ -293,11 +325,13 @@ def verify_c03(c):
         m = row["m"]
         met = get_independent_metric(m)
         assert row["N"] == met["N"]
+        assert row["d_sym"] == met["d_sym"]
         assert row["k_triples"] == len(met["cls_cells"])
         max_q = max(max(r) for r in met["Q"])
         assert row["max_Q"] == max_q
         assert max_q == (m // 2) * ((m - 1) // 2)
         assert Fraction(row["Z_target_num"], row["Z_target_den"]) == Fraction(max_q, 2)
+        assert row["dft_block_dims"] == met["dft_block_dims"]
         assert sum(row["dft_block_dims"]) == row["N"]
     return {"checked": len(c["metric_summary"])}
 
@@ -338,13 +372,23 @@ def verify_k1_or_dnn_dual_cert(c):
     total_cells_seen = 0
     min_slack = None
     if mode == "DNN":
-        # Independently verify every pair (i, j) via representative cell multiplicity == N*N and Q[i][j] match
+        # Independently verify every C_m x swap orbit (i, j) partitions all N*N pairs with exact multiplicity
+        seen_cells = set()
         for row in c["orbit_slacks"]:
             q_val = Fraction(row["q_num"], row["q_den"])
             s_num = 0
             tot = 0
             for (i, j, mult) in row["rep_cells"]:
-                assert Q[i][j] == q_val, f"DNN q mismatch at ({i},{j})"
+                orb_cells = set()
+                for sh in range(m):
+                    u, v = rot_exact[sh][i], rot_exact[sh][j]
+                    orb_cells.add((u, v))
+                    orb_cells.add((v, u))
+                assert len(orb_cells) == mult, f"DNN orbit size mismatch at ({i},{j}): {len(orb_cells)} != {mult}"
+                for u, v in orb_cells:
+                    assert (u, v) not in seen_cells, f"DNN duplicate cell ({u},{v})"
+                    assert Q[u][v] == q_val, f"DNN q mismatch at ({u},{v})"
+                    seen_cells.add((u, v))
                 s_num += mult * A_int[i][j]
                 tot += mult
             assert tot == row["total_size"]
@@ -353,7 +397,7 @@ def verify_k1_or_dnn_dual_cert(c):
             assert diff >= lam_claimed, f"DNN slack violation: {diff} < {lam_claimed}"
             if min_slack is None or diff < min_slack:
                 min_slack = diff
-        assert total_cells_seen == N * N
+        assert total_cells_seen == N * N and len(seen_cells) == N * N
     else:
         cls_cells = met["cls_cells"]
         cell_to_cls = met["cell_to_cls"]
@@ -367,11 +411,21 @@ def verify_k1_or_dnn_dual_cert(c):
                 tot = 0
                 cid = cell_to_cls[row["rep_cells"][0][0]][row["rep_cells"][0][1]]
                 assert q_val == q_cls_exact[cid]
+                seen_cls_cells = set()
                 for (i, j, mult) in row["rep_cells"]:
-                    assert cell_to_cls[i][j] == cid
+                    orb_cells = set()
+                    for sh in range(m):
+                        u, v = rot_exact[sh][i], rot_exact[sh][j]
+                        orb_cells.add((u, v))
+                        orb_cells.add((v, u))
+                    assert len(orb_cells) == mult, f"K1 orbit size mismatch at ({i},{j}): {len(orb_cells)} != {mult}"
+                    for u, v in orb_cells:
+                        assert cell_to_cls[u][v] == cid, f"K1 class mismatch at ({u},{v})"
+                        assert (u, v) not in seen_cls_cells, f"K1 duplicate cell ({u},{v})"
+                        seen_cls_cells.add((u, v))
                     s_num += mult * A_int[i][j]
                     tot += mult
-                assert tot == len(cls_cells[cid]) and tot == row["total_size"]
+                assert len(seen_cls_cells) == len(cls_cells[cid]) and tot == len(cls_cells[cid]) and tot == row["total_size"]
                 s_val = Fraction(s_num, tot * mat_den)
                 total_cells_seen += tot
             else:
@@ -379,9 +433,13 @@ def verify_k1_or_dnn_dual_cert(c):
                 cid = cell_to_cls[cells[0][0]][cells[0][1]]
                 assert q_val == q_cls_exact[cid]
                 assert len(cells) == len(cls_cells[cid])
+                seen_cls_cells = set()
                 for (i, j) in cells:
                     assert cell_to_cls[i][j] == cid
+                    assert (i, j) not in seen_cls_cells, f"K1 duplicate cell ({i},{j})"
+                    seen_cls_cells.add((i, j))
                     s_num += A_int[i][j]
+                assert len(seen_cls_cells) == len(cells)
                 s_val = Fraction(s_num, len(cells) * mat_den)
                 total_cells_seen += len(cells)
             assert cid not in seen_cids
@@ -449,7 +507,9 @@ def verify_c06(c):
     M = [[Fraction(v) for v in row] for row in Q6]
     verify_ldl_rational_small(M)
     x = [Fraction(v, c["x_den"]) for v in c["x_num"]]
-    assert sum(x) == Fraction(1)
+    assert len(x) == 6 and sum(x) == Fraction(1)
+    for v in x:
+        assert v >= 0
     q_val = Fraction(0)
     for i in range(6):
         for j in range(6):
@@ -466,7 +526,15 @@ def verify_c06(c):
 
 
 def verify_c07(c):
+    met5 = get_independent_metric(5)
+    Q5 = met5["Q"]
+    c06 = load_cert(Path(__file__).resolve().parent.parent.joinpath("certs", "C06.json"))
+    supp5 = c06["supp_indices"]
     Q6 = c["Q6"]
+    assert len(Q6) == 6 and len(supp5) == 6
+    for i in range(6):
+        for j in range(6):
+            assert Q6[i][j] == Q5[supp5[i]][supp5[j]], "C07 Q6 does not match principal submatrix of independent Q^(5)"
     # Independently recompute K_{5,4} minimum across all 4-multisets of Q6 support!
     k54_vals = []
     for comb in itertools.combinations_with_replacement(range(6), 4):
@@ -499,7 +567,9 @@ def verify_c10(c):
     M = [[Fraction(v) for v in row] for row in Q7]
     verify_ldl_rational_small(M)
     x = [Fraction(v, c["x_den"]) for v in c["x_num"]]
-    assert sum(x) == Fraction(1)
+    assert len(x) == 7 and sum(x) == Fraction(1)
+    for v in x:
+        assert v >= 0
     q_val = Fraction(0)
     for i in range(7):
         for j in range(7):
@@ -565,6 +635,9 @@ def verify_c15(c):
 
 
 def verify_c16(c):
+    certs_dir = Path(__file__).resolve().parent.parent.joinpath("certs")
+    c03 = {r["m"]: r for r in load_cert(certs_dir.joinpath("C03.json"))["metric_summary"]}
+    c_by_id = {cid: load_cert(certs_dir.joinpath(f"{cid}.json")) for cid in ["C04", "C05", "C08", "C09", "C11", "C12", "C13", "C14"]}
     rows = c["hierarchy_table"]
     assert len(rows) == 4
     prev_m = 3
@@ -576,12 +649,23 @@ def verify_c16(c):
         k1 = Fraction(row["k1_num"], row["k1_den"])
         qp = Fraction(row["qp_num"], row["qp_den"])
         zt = Fraction(row["z_target_num"], row["z_target_den"])
+        assert zt == Fraction(c03[m]["Z_target_num"], c03[m]["Z_target_den"])
         assert dnn <= k1 <= qp <= zt
-        if m == 5:
-            assert k1 > dnn and qp < zt
+        if m == 4:
+            assert k1 == Fraction(c_by_id["C04"]["lambda_num"], c_by_id["C04"]["lambda_den"])
+            assert qp == Fraction(1, 1)
+        elif m == 5:
+            assert dnn == Fraction(c_by_id["C05"]["lambda_num"], c_by_id["C05"]["lambda_den"])
+            assert k1 == Fraction(c_by_id["C08"]["lambda_num"], c_by_id["C08"]["lambda_den"])
+            assert qp == Fraction(43, 22) and k1 > dnn and qp < zt
         elif m == 6:
-            assert k1 > dnn and qp == zt
+            assert dnn == Fraction(c_by_id["C09"]["lambda_num"], c_by_id["C09"]["lambda_den"])
+            assert k1 == Fraction(c_by_id["C11"]["lambda_num"], c_by_id["C11"]["lambda_den"])
+            assert qp == Fraction(3, 1) and k1 > dnn and qp == zt
         elif m == 7:
+            assert dnn == Fraction(c_by_id["C12"]["lambda_num"], c_by_id["C12"]["lambda_den"])
+            assert k1 == Fraction(c_by_id["C14"]["lambda_num"], c_by_id["C14"]["lambda_den"])
+            assert qp == Fraction(c_by_id["C13"]["val_num"], c_by_id["C13"]["val_den"])
             assert k1 > dnn and qp < zt
     return {"hierarchy_rows": len(rows)}
 
