@@ -15,7 +15,7 @@ def q6Shifted (i j : Nat) : Int :=
   else if i == 0 || j == 0 then -105
   else 5
 
-/-- 11-row exact integer Gram factor U for 5 * M = U^T diag(w) U:
+/-- 11-row exact integer Gram factor U for 1 * M = U^T diag(w) U:
     rows 0..9 are (e_a - e_b) for 1 <= a < b <= 5 (weight 44),
     row 10 is (15, -7, -7, -7, -7, -7) (weight 1). -/
 def q6Weights : Nat → Int
@@ -62,13 +62,14 @@ theorem q6_shifted_psd_certified :
       decide
     exact all_lt_6_eq (fun a b => 1 * q6Shifted a b = gramEntry 11 q6Weights q6U a b) hall
 
-/-- Certified strict hierarchy separation witness values from C05, C08, C09, C11, C12, C13, C14, C16:
-    DNN_5 < K1_5 <= 43/22 < 2, DNN_6 < K1_6 < 3, DNN_7 < K1_7 <= QP_7 < 9/2. -/
+/-- Certified strict hierarchy separation witness values from C05, C08, C09, C11 (dual+primal), C12, C13, C14, C16:
+    DNN_5 < K1_5 <= 43/22 < 2, DNN_6 < K1_6_lo <= K1_6_up < 3, DNN_7 < K1_7 <= QP_7 < 9/2. -/
 theorem hierarchy_rationals_certified :
     (24340169 : Int) * 10000000 < 19545427 * 12500000 ∧
     (19545427 : Int) * 22 ≤ 43 * 10000000 ∧
     (368989 : Int) * 100000 < 297821 * 125000 ∧
-    (297821 : Int) < 3 * 100000 ∧
+    (297821 : Int) * 30000000 ≤ 89383123 * 100000 ∧
+    (89383123 : Int) < 3 * 30000000 ∧
     (2179647 : Int) * 1000000 < 4389961 * 500000 ∧
     (4389961 : Int) * 2500000000 ≤ 11124520287 * 1000000 ∧
     (11124520287 : Int) * 2 < 9 * 2500000000 := by

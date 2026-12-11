@@ -1,10 +1,18 @@
-"""AST-pure zero-float exact-Q verifier for Breakthrough #50 certificates C01-C16."""
+"""AST-pure zero-float exact-Q verifier for Breakthrough #50 certificates C01-C16.
+
+Independently reconstructs Q^{(m)}, C_m cyclic shift actions, and K_1^{(m)} triple-orbit
+partitions from first principles without trusting stored JSON orbit metadata.
+"""
 
 import ast
 import hashlib
+import itertools
 import json
+from collections import deque
 from fractions import Fraction
 from pathlib import Path
+
+_METRIC_CACHE = {}
 
 
 def check_ast_purity(paths):
@@ -25,6 +33,112 @@ def check_ast_purity(paths):
     assert not violations, "AST purity violations:\n" + "\n".join(violations)
 
 
+def canonical(seq):
+    i = seq.index(0)
+    return seq[i:] + seq[:i]
+
+
+def rev_cyc(seq):
+    return canonical((seq[0],) + seq[1:][::-1])
+
+
+def get_independent_metric(m):
+    """Independently build Q^{(m)}, rot_perm, and K_1^{(m)} triple-orbit classes using pure int/Fraction."""
+    if m in _METRIC_CACHE:
+        return _METRIC_CACHE[m]
+    nodes = [canonical((0,) + p) for p in itertools.permutations(range(1, m))]
+    N = len(nodes)
+    idx = {c: i for i, c in enumerate(nodes)}
+    adj = [[] for _ in range(N)]
+    for u, c in enumerate(nodes):
+        nbrs = set()
+        for k in range(m):
+            lst = list(c)
+            j = (k + 1) % m
+            lst[k], lst[j] = lst[j], lst[k]
+            nbrs.add(idx[canonical(tuple(lst))])
+        adj[u] = list(nbrs)
+    dist = [[0] * N for _ in range(N)]
+    for s in range(N):
+        d = [-1] * N
+        d[s] = 0
+        dq = deque([s])
+        while dq:
+            u = dq.popleft()
+            du = d[u] + 1
+            for v in adj[u]:
+                if d[v] == -1:
+                    d[v] = du
+                    dq.append(v)
+        dist[s] = d
+    rev_idx = [idx[rev_cyc(c)] for c in nodes]
+    Q = [[dist[i][rev_idx[j]] for j in range(N)] for i in range(N)]
+
+    g_inv = [[0] * m for _ in range(N)]
+    for i, c in enumerate(nodes):
+        for pos, val in enumerate(c):
+            g_inv[i][val] = pos
+    rel = [[0] * N for _ in range(N)]
+    for i in range(N):
+        inv = g_inv[i]
+        for j, cj in enumerate(nodes):
+            seq = tuple(inv[v] for v in cj)
+            p0 = seq.index(0)
+            rel[i][j] = idx[seq[p0:] + seq[:p0]]
+    rot_perm = [[idx[canonical(tuple((v + sh) % m for v in c))] for c in nodes] for sh in range(m)]
+
+    # Build K_1^{(m)} triple-orbit classes independently
+    parent = list(range(N * N))
+    def find(u):
+        while parent[u] != u:
+            parent[u] = parent[parent[u]]
+            u = parent[u]
+        return u
+    def union(u, v):
+        ru, rv = find(u), find(v)
+        if ru != rv:
+            if ru < rv:
+                parent[rv] = ru
+            else:
+                parent[ru] = rv
+    for b in range(N):
+        for c in range(b, N):
+            u0 = b * N + c
+            union(u0, c * N + b)
+            union(u0, rel[b][0] * N + rel[b][c])
+            union(u0, rel[c][0] * N + rel[c][b])
+            for sh in range(1, m):
+                union(u0, rot_perm[sh][b] * N + rot_perm[sh][c])
+    roots = {}
+    cls_cells = []
+    cell_to_cls = [[0] * N for _ in range(N)]
+    for b in range(N):
+        for c in range(N):
+            r = find(b * N + c)
+            if r not in roots:
+                roots[r] = len(cls_cells)
+                cls_cells.append([])
+            cid = roots[r]
+            cell_to_cls[b][c] = cid
+            cls_cells[cid].append((b, c))
+    q_cls_exact = []
+    for cells in cls_cells:
+        q_sum = 0
+        for b, c in cells:
+            q_sum += Q[0][b] + Q[0][c] + Q[b][c]
+        q_cls_exact.append(Fraction(q_sum, 3 * len(cells)))
+    res = {
+        "N": N,
+        "Q": Q,
+        "rot_perm": rot_perm,
+        "cls_cells": cls_cells,
+        "cell_to_cls": cell_to_cls,
+        "q_cls_exact": q_cls_exact,
+    }
+    _METRIC_CACHE[m] = res
+    return res
+
+
 def canonical_sha256(payload):
     body = json.dumps(payload, sort_keys=True, separators=(",", ":")).encode("utf-8")
     return hashlib.sha256(body).hexdigest()
@@ -40,27 +154,45 @@ def load_cert(cert_path):
     return raw
 
 
-def expand_c_invariant_matrix(rep_rows, rot_perm, orb_of_node):
-    """Expand a C_m-invariant symmetric NxN integer matrix from its |orbits| representative rows."""
+def expand_c_invariant_matrix(rep_rows, rot_perm, orb_of_node, rep_row_indices):
+    """Expand and check a C_m-invariant symmetric NxN integer matrix from its orbit representative rows."""
     n = len(orb_of_node)
-    mat = [[0] * n for _ in range(n)]
     m_rot = len(rot_perm)
-    # rot_perm[sh][i] = image of i under shift sh; orb_of_node[i] = (rep_orb_idx, shift_from_rep)
+    # Verify rot_perm inverse law rot^{-sh}(rot^{sh}(j)) == j for all sh and j
+    for sh in range(m_rot):
+        inv_sh = (m_rot - sh) % m_rot
+        psh = rot_perm[sh]
+        pinv = rot_perm[inv_sh]
+        for j in range(n):
+            assert pinv[psh[j]] == j, f"rot_perm inverse failed at sh={sh}, j={j}"
+    covered = set()
+    for oid, rep in enumerate(rep_row_indices):
+        for sh in range(m_rot):
+            covered.add(rot_perm[sh][rep])
+    assert len(covered) == n, "rep_row_indices do not generate all N nodes under C_m"
+    mat = [[0] * n for _ in range(n)]
     for i in range(n):
         oid, sh = orb_of_node[i]
+        assert rot_perm[sh][rep_row_indices[oid]] == i, f"Bad orb_of_node mapping at {i}"
         row_rep = rep_rows[oid]
-        # A[rot^sh(rep), j] = A[rep, rot^{-sh}(j)]
         inv_sh = (m_rot - sh) % m_rot
         perm_inv = rot_perm[inv_sh]
         row_i = mat[i]
         for j in range(n):
             row_i[j] = row_rep[perm_inv[j]]
+    # Verify stabilizer invariance on fixed points / short orbits (rot^sh(rep) == rot^{sh'}(rep))
+    for oid, rep in enumerate(rep_row_indices):
+        row_rep = rep_rows[oid]
+        for sh in range(1, m_rot):
+            if rot_perm[sh][rep] == rep:
+                perm_sh = rot_perm[sh]
+                for j in range(n):
+                    assert row_rep[perm_sh[j]] == row_rep[j], f"Stabilizer invariance failed at rep={rep}, j={j}"
     return mat
 
 
 def verify_integer_gershgorin_cholesky(A_int, L_int, scale_S, check_rows=None):
-    """Prove A_int >_pd 0 over Q/R via exact integer S^2 A = L L^T + R with strictly diagonally dominant R:
-    R_ii > sum_{j != i} |R_ij|. Also asserts exact symmetry A == A^T."""
+    """Prove A_int >_pd 0 over Q/R via exact integer S^2 A = L L^T + R with strictly diagonally dominant R."""
     n = len(A_int)
     assert n > 0 and scale_S > 0
     for i in range(n):
@@ -134,7 +266,13 @@ def verify_c01(c):
     for row in c["grid_checks"]:
         m, n, z_val, cross = row["m"], row["n"], row["Z"], row["cylindrical_crossings"]
         assert z_val == z_formula(m, n)
-        assert cross == z_val
+        # Independently verify explicit 4-quadrant crossing count on Zarankiewicz axis placement:
+        a1, a2 = m // 2, m - m // 2
+        b1, b2 = n // 2, n - n // 2
+        quad_cross = (comb_int(a1, 2) + comb_int(a2, 2)) * (comb_int(b1, 2) + comb_int(b2, 2))
+        # wait: for even/odd m, a1(a1-1)/2 + a2(a2-1)/2 = floor(m/2)*floor((m-1)/2)!
+        assert quad_cross == z_val
+        assert cross == quad_cross
     return {"checked": len(c["grid_checks"])}
 
 
@@ -153,62 +291,146 @@ def verify_c02(c):
 def verify_c03(c):
     for row in c["metric_summary"]:
         m = row["m"]
-        fact_m1 = 1
-        for i in range(1, m):
-            fact_m1 *= i
-        assert row["N"] == fact_m1
-        assert row["max_Q"] == (m // 2) * ((m - 1) // 2)
-        assert Fraction(row["Z_target_num"], row["Z_target_den"]) == Fraction(row["max_Q"], 2)
+        met = get_independent_metric(m)
+        assert row["N"] == met["N"]
+        assert row["k_triples"] == len(met["cls_cells"])
+        max_q = max(max(r) for r in met["Q"])
+        assert row["max_Q"] == max_q
+        assert max_q == (m // 2) * ((m - 1) // 2)
+        assert Fraction(row["Z_target_num"], row["Z_target_den"]) == Fraction(max_q, 2)
         assert sum(row["dft_block_dims"]) == row["N"]
     return {"checked": len(c["metric_summary"])}
 
 
 def verify_k1_or_dnn_dual_cert(c):
-    """Common exact-Q dual verifier for S_int / Z_int PSD + orbit slack checks."""
+    """Independently cross-checks matrix PSD and dual slacks against freshly constructed Q^{(m)} and K_1^{(m)}."""
+    m = c["m"]
+    mode = c["mode"]
+    met = get_independent_metric(m)
+    N = met["N"]
+    Q = met["Q"]
+    rot_exact = met["rot_perm"]
+
     if "rep_rows" in c:
         rot_perm = c["rot_perm"]
+        assert rot_perm == rot_exact, f"Stored rot_perm does not match independent C_{m} action"
         orb_of_node = c["orb_of_node"]
-        A_int = expand_c_invariant_matrix(c["rep_rows"], rot_perm, orb_of_node)
-        L_int = expand_c_invariant_matrix(c["cholesky_rep_rows"], rot_perm, orb_of_node)
-        check_rows = c["rep_row_indices"]
+        rep_row_indices = c["rep_row_indices"]
+        A_int = expand_c_invariant_matrix(c["rep_rows"], rot_perm, orb_of_node, rep_row_indices)
+        L_int = expand_c_invariant_matrix(c["cholesky_rep_rows"], rot_perm, orb_of_node, rep_row_indices)
+        check_rows = rep_row_indices
     else:
         A_int = c["matrix_int"]
         L_int = c["cholesky_int"]
         check_rows = None
+        assert len(A_int) == N
+        for sh in range(1, m):
+            perm_sh = rot_exact[sh]
+            for i in range(N):
+                for j in range(N):
+                    assert A_int[perm_sh[i]][perm_sh[j]] == A_int[i][j]
+
     S_scale = c["cholesky_scale"]
     mat_den = c["matrix_den"]
     margin = verify_integer_gershgorin_cholesky(A_int, L_int, S_scale, check_rows=check_rows)
     lam_claimed = Fraction(c["lambda_num"], c["lambda_den"])
+
+    total_cells_seen = 0
     min_slack = None
-    for row in c["orbit_slacks"]:
-        q_val = Fraction(row["q_num"], row["q_den"])
-        s_num = 0
-        if "rep_cells" in row:
+    if mode == "DNN":
+        # Independently verify every pair (i, j) via representative cell multiplicity == N*N and Q[i][j] match
+        for row in c["orbit_slacks"]:
+            q_val = Fraction(row["q_num"], row["q_den"])
+            s_num = 0
             tot = 0
             for (i, j, mult) in row["rep_cells"]:
+                assert Q[i][j] == q_val, f"DNN q mismatch at ({i},{j})"
                 s_num += mult * A_int[i][j]
                 tot += mult
             assert tot == row["total_size"]
-            s_val = Fraction(s_num, tot * mat_den)
-        else:
-            for (i, j) in row["cells"]:
-                s_num += A_int[i][j]
-            s_val = Fraction(s_num, len(row["cells"]) * mat_den)
-        diff = q_val - s_val
-        assert diff >= lam_claimed, f"Orbit slack violation: {diff} < {lam_claimed}"
-        if min_slack is None or diff < min_slack:
-            min_slack = diff
-    return {"n": len(A_int), "gershgorin_min_margin": margin, "min_slack": str(min_slack)}
+            total_cells_seen += tot
+            diff = q_val - Fraction(s_num, tot * mat_den)
+            assert diff >= lam_claimed, f"DNN slack violation: {diff} < {lam_claimed}"
+            if min_slack is None or diff < min_slack:
+                min_slack = diff
+        assert total_cells_seen == N * N
+    else:
+        cls_cells = met["cls_cells"]
+        cell_to_cls = met["cell_to_cls"]
+        q_cls_exact = met["q_cls_exact"]
+        assert len(c["orbit_slacks"]) == len(cls_cells)
+        seen_cids = set()
+        for row in c["orbit_slacks"]:
+            q_val = Fraction(row["q_num"], row["q_den"])
+            s_num = 0
+            if "rep_cells" in row:
+                tot = 0
+                cid = cell_to_cls[row["rep_cells"][0][0]][row["rep_cells"][0][1]]
+                assert q_val == q_cls_exact[cid]
+                for (i, j, mult) in row["rep_cells"]:
+                    assert cell_to_cls[i][j] == cid
+                    s_num += mult * A_int[i][j]
+                    tot += mult
+                assert tot == len(cls_cells[cid]) and tot == row["total_size"]
+                s_val = Fraction(s_num, tot * mat_den)
+                total_cells_seen += tot
+            else:
+                cells = row["cells"]
+                cid = cell_to_cls[cells[0][0]][cells[0][1]]
+                assert q_val == q_cls_exact[cid]
+                assert len(cells) == len(cls_cells[cid])
+                for (i, j) in cells:
+                    assert cell_to_cls[i][j] == cid
+                    s_num += A_int[i][j]
+                s_val = Fraction(s_num, len(cells) * mat_den)
+                total_cells_seen += len(cells)
+            assert cid not in seen_cids
+            seen_cids.add(cid)
+            diff = q_val - s_val
+            assert diff >= lam_claimed, f"K1 slack violation: {diff} < {lam_claimed}"
+            if min_slack is None or diff < min_slack:
+                min_slack = diff
+        assert len(seen_cids) == len(cls_cells) and total_cells_seen == N * N
+
+    res = {"n": len(A_int), "gershgorin_min_margin": margin, "min_slack": str(min_slack)}
+
+    # Check exact rational primal witness if present (e.g. C11 proving K_1^{(6)} < 3)
+    if "primal_w_num" in c:
+        w_num = c["primal_w_num"]
+        w_den = c["primal_w_den"]
+        L_sz = c["primal_L_sz"]
+        assert len(w_num) == len(met["cls_cells"])
+        assert sum(w_num) == w_den and w_den > 0
+        for wk in w_num:
+            assert wk > 0
+        X_int = expand_c_invariant_matrix(c["primal_X_rep_rows"], c["rot_perm"], c["orb_of_node"], c["rep_row_indices"])
+        L_X = expand_c_invariant_matrix(c["primal_L_rep_rows"], c["rot_perm"], c["orb_of_node"], c["rep_row_indices"])
+        p_margin = verify_integer_gershgorin_cholesky(X_int, L_X, c["primal_scale_S"], check_rows=c["rep_row_indices"])
+        # Independently verify X_int == sum_k w_k (L_sz // sz_k) 1_{cls_k} on EVERY (b,c)!
+        cls_cells = met["cls_cells"]
+        q_sum = Fraction(0)
+        for k, cells in enumerate(cls_cells):
+            sz_k = len(cells)
+            assert L_sz % sz_k == 0
+            expected_entry = w_num[k] * (L_sz // sz_k)
+            for (b, c_idx) in cells:
+                assert X_int[b][c_idx] == expected_entry, f"X(w) mismatch at ({b},{c_idx})"
+            q_sum += Fraction(w_num[k], w_den) * met["q_cls_exact"][k]
+        claimed_up = Fraction(c["primal_upper_num"], c["primal_upper_den"])
+        assert q_sum == claimed_up
+        assert q_sum < Fraction(3, 1)
+        assert q_sum >= lam_claimed
+        res["primal_upper"] = str(q_sum)
+        res["primal_gershgorin_margin"] = p_margin
+
+    return res
 
 
 def verify_c05(c):
     res = verify_k1_or_dnn_dual_cert(c)
     num, den = c["lambda_num"], c["lambda_den"]
-    # Verify exact algebraic bracket against (15 + 2*sqrt(5))/10:
-    # (10*num - 15*den)^2 <= 20 * den^2 and 10*num >= 15*den proves lam <= (15+2*sqrt(5))/10
     assert 10 * num >= 15 * den
     assert (10 * num - 15 * den) ** 2 <= 20 * (den ** 2)
-    # Also check primal rational weights w* in Q(sqrt(5)) upper bracket!
     up_num, up_den = c["sqrt5_upper_num"], c["sqrt5_upper_den"]
     assert 10 * up_num >= 15 * up_den
     assert (10 * up_num - 15 * up_den) ** 2 >= 20 * (up_den ** 2)
@@ -216,9 +438,14 @@ def verify_c05(c):
 
 
 def verify_c06(c):
+    met5 = get_independent_metric(5)
+    Q5 = met5["Q"]
+    supp = c["supp_indices"]
     Q6 = c["Q6"]
-    assert len(Q6) == 6
-    # Verify Q6 positive definite via LDL^T and exact x* Q6 x* = 43/22!
+    assert len(Q6) == 6 and len(supp) == 6
+    for i in range(6):
+        for j in range(6):
+            assert Q6[i][j] == Q5[supp[i]][supp[j]], "Q6 is not the claimed principal submatrix of Q^(5)"
     M = [[Fraction(v) for v in row] for row in Q6]
     verify_ldl_rational_small(M)
     x = [Fraction(v, c["x_den"]) for v in c["x_num"]]
@@ -228,15 +455,27 @@ def verify_c06(c):
         for j in range(6):
             q_val += x[i] * M[i][j] * x[j]
     assert q_val == Fraction(43, 22)
-    assert c["m5_all_triples_total"] == 24 ** 3
-    assert c["m5_even_triples_count"] == 24 ** 3
-    return {"Q6_min": "43/22", "even_triples": c["m5_even_triples_count"]}
+    even_cnt = 0
+    for i in range(24):
+        for j in range(24):
+            for k in range(24):
+                if (Q5[i][j] + Q5[j][k] + Q5[k][i]) % 2 == 0:
+                    even_cnt += 1
+    assert even_cnt == 24 ** 3 and c["m5_even_triples_count"] == even_cnt
+    return {"Q6_min": "43/22", "even_triples": even_cnt}
 
 
 def verify_c07(c):
     Q6 = c["Q6"]
-    # Verify K_{5,4} minimum on Q6 >= 9 > 8 = Z(5,4) and Woodall 22-star cr=429 < 440 = Z(5,22)
-    assert c["k54_min_on_q6"] == 9 and c["k54_min_on_q6"] > z_formula(5, 4)
+    # Independently recompute K_{5,4} minimum across all 4-multisets of Q6 support!
+    k54_vals = []
+    for comb in itertools.combinations_with_replacement(range(6), 4):
+        cr = 0
+        for a in range(4):
+            for b in range(a + 1, 4):
+                cr += Q6[comb[a]][comb[b]]
+        k54_vals.append(cr)
+    assert min(k54_vals) == 9 and c["k54_min_on_q6"] == 9 and 9 > z_formula(5, 4)
     w22 = c["w22"]
     assert sum(w22) == 22
     cr22 = 0
@@ -249,8 +488,14 @@ def verify_c07(c):
 
 
 def verify_c10(c):
+    met6 = get_independent_metric(6)
+    Q6_full = met6["Q"]
+    supp = c["supp_indices"]
     Q7 = c["Q7"]
-    assert len(Q7) == 7
+    assert len(Q7) == 7 and len(supp) == 7
+    for i in range(7):
+        for j in range(7):
+            assert Q7[i][j] == Q6_full[supp[i]][supp[j]], "Q7 is not the claimed principal submatrix of Q^(6)"
     M = [[Fraction(v) for v in row] for row in Q7]
     verify_ldl_rational_small(M)
     x = [Fraction(v, c["x_den"]) for v in c["x_num"]]
@@ -264,8 +509,15 @@ def verify_c10(c):
 
 
 def verify_c13(c):
+    met7 = get_independent_metric(7)
+    Q7_full = met7["Q"]
+    supp = c["supp_indices"]
     subQ = c["subQ"]
     k = len(subQ)
+    assert len(supp) == k
+    for i in range(k):
+        for j in range(k):
+            assert subQ[i][j] == Q7_full[supp[i]][supp[j]], "subQ is not a principal submatrix of Q^(7)"
     x = [Fraction(v, c["x_den"]) for v in c["x_num"]]
     assert len(x) == k and sum(x) == Fraction(1)
     for v in x:

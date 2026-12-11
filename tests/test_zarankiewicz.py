@@ -156,8 +156,10 @@ def test_c11_k1_m6_strictly_beats_dnn_and_stays_below_3():
     c11 = load_cert(CERTS_DIR.joinpath("C11.json"))
     dnn6 = Fraction(c09["lambda_num"], c09["lambda_den"])
     k1_6 = Fraction(c11["lambda_num"], c11["lambda_den"])
+    k1_6_up = Fraction(c11["primal_upper_num"], c11["primal_upper_den"])
     assert k1_6 > dnn6
-    assert k1_6 < Fraction(3, 1)
+    assert k1_6 <= k1_6_up
+    assert k1_6_up < Fraction(3, 1)
 
 
 def test_c14_k1_m7_strictly_beats_de_klerk_dnn():

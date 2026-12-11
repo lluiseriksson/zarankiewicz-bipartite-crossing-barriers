@@ -122,7 +122,7 @@ theorem cauchy_schwarz_5 (x1 x2 x3 x4 x5 : Int) :
   have h45 := int_sq_nonneg (x4 - x5)
   omega
 
-/-- Exact 43/22 minimum quadratic form on Q_6 = {id} U N_1(id) at m=5:
+/-- Exact 43/22 minimum quadratic form on Q_6 = {id} U N_1(rev(id)) at m=5:
     Q_6(x0, x1..x5) = 4 x0^2 + 2 x0 s + 2 s^2 + 2 sum_{i=1}^5 x_i^2.
     For ALL integers (hence all rationals after homogenization), 110 * Q_6 >= 215 * (x0 + s)^2. -/
 def Q6Form (x0 x1 x2 x3 x4 x5 : Int) : Int :=
@@ -269,7 +269,7 @@ theorem cauchy_schwarz_6 (x1 x2 x3 x4 x5 x6 : Int) :
   have h56 := int_sq_nonneg (x5 - x6)
   omega
 
-/-- Exact 3.0 minimum quadratic form on Q_7 = {id} U N_1(id) at m=6:
+/-- Exact 3.0 upper-witness quadratic form on Q_7 = {id} U N_1(rev(id)) at m=6:
     Q_7(x0, x1..x6) = 6 x0^2 + 2 x0 s + 4 s^2 + 2 sum_{i=1}^6 x_i^2.
     For ALL integers: 3 * (x0 + s)^2 <= Q_7(x0, x1..x6) (via 3 * Q_7 - 9*(x0+s)^2 = (3x0 - 2s)^2 + (6 sumSq6 - s^2)). -/
 def Q7Form (x0 x1 x2 x3 x4 x5 x6 : Int) : Int :=

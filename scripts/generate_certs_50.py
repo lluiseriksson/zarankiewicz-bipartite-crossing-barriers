@@ -162,6 +162,44 @@ def make_c_invariant_gershgorin_cert(A_float, mat_den, scale_S, rot_perm):
     return A_int, L_int, rep_row_indices, orb_of_node
 
 
+def make_unshifted_gershgorin_root(X_int, scale_S, rot_perm):
+    """Compute symmetric C_m-invariant integer square root L_int ≈ scale_S * sqrt(X_int - (lambda_min/2)*I)
+    so R = S^2 X_int - L_int^2 ≈ S^2 (lambda_min/2) I is strictly diagonally dominant without altering X_int."""
+    N = X_int.shape[0]
+    m = rot_perm.shape[0]
+    vals, vecs = np.linalg.eigh(X_int.astype(np.float64))
+    assert vals[0] > 0.0, f"X_int not strictly PD: min_ev={vals[0]}"
+    delta = 0.5 * vals[0]
+    L_f = (vecs * np.sqrt(vals - delta)) @ vecs.T
+    L_int = np.rint(scale_S * L_f).astype(np.int64)
+    seen_l = np.zeros((N, N), dtype=bool)
+    for i in range(N):
+        for j in range(i, N):
+            if seen_l[i, j]:
+                continue
+            val = int(L_int[i, j])
+            for sh in range(m):
+                u, v = int(rot_perm[sh, i]), int(rot_perm[sh, j])
+                L_int[u, v] = L_int[v, u] = val
+                seen_l[u, v] = seen_l[v, u] = True
+    rep_row_indices = []
+    seen_v = [False] * N
+    for i in range(N):
+        if seen_v[i]:
+            continue
+        rep_row_indices.append(i)
+        for sh in range(m):
+            seen_v[int(rot_perm[sh, i])] = True
+    L_obj = L_int.astype(object)
+    LL_rep = L_obj[rep_row_indices, :] @ L_obj.T
+    S2 = int(scale_S) * int(scale_S)
+    for idx_r, i in enumerate(rep_row_indices):
+        row_R = [S2 * int(X_int[i, j]) - int(LL_rep[idx_r, j]) for j in range(N)]
+        off_abs = sum(abs(row_R[j]) for j in range(N) if j != i)
+        assert row_R[i] > off_abs, f"Unshifted Gershgorin failed at rep row {i}: margin={row_R[i]-off_abs}"
+    return L_int, rep_row_indices
+
+
 def build_pair_orbits(Q, rel, rot_perm):
     N = Q.shape[0]
     m = rot_perm.shape[0]
@@ -414,6 +452,7 @@ def main():
 
     dnn = np.load("dnn_duals_m4to7.npz")
     k1_m456 = np.load("k1_duals_m4to7.npz")
+    k1_m6_primal = np.load("k1_m6_primal.npz")
     k1_m7 = np.load("k1_m7_boosted.npz")
 
     # C04: m=4 Parrilo K1 (using Z4 = DNN4 embedded dual at scale 10^8 -> exact >= 0.9999999!)
@@ -435,7 +474,7 @@ def main():
             for k in range(24):
                 if int(Q5[i, j] + Q5[j, k] + Q5[k, i]) % 2 == 0:
                     even_cnt += 1
-    reg("C06", {"Q6": Q6, "x_num": [7, 3, 3, 3, 3, 3], "x_den": 22, "m5_all_triples_total": 24**3, "m5_even_triples_count": even_cnt})
+    reg("C06", {"Q6": Q6, "supp_indices": supp5, "x_num": [7, 3, 3, 3, 3, 3], "x_den": 22, "m5_all_triples_total": 24**3, "m5_even_triples_count": even_cnt})
 
     # C07: m=5 K_{5,4} > 8 and Woodall K_{5,22} = 429 < 440 obstruction
     quad_vals = []
@@ -455,10 +494,23 @@ def main():
     Q6_full = q_data[6][2]
     supp6 = [0] + [j for j in range(120) if Q6_full[0, j] == 1]
     Q7 = Q6_full[np.ix_(supp6, supp6)].tolist()
-    reg("C10", {"Q7": Q7, "x_num": [4, 1, 1, 1, 1, 1, 1], "x_den": 10})
+    reg("C10", {"Q7": Q7, "supp_indices": supp6, "x_num": [4, 1, 1, 1, 1, 1, 1], "x_den": 10})
 
-    # C11: m=6 Parrilo K1 exact-Q dual (~2.9782 > DNN, yet < 3)
-    c11, lam6_k1 = make_dual_cert_dict("K1", 6, k1_m456["S6"], 10**6, 10**7, q_data[6][2], q_data[6][3], q_data[6][4])
+    # C11: m=6 Parrilo K1 exact-Q dual (~2.9782 > DNN) AND exact-Q primal witness (< 3)!
+    X6_int = k1_m6_primal["X_int"].astype(np.int64)
+    scale_X6 = 10**8
+    L_X6, rep_X6 = make_unshifted_gershgorin_root(X6_int, scale_X6, q_data[6][4])
+    primal_extra = {
+        "primal_w_num": k1_m6_primal["w_int"].tolist(),
+        "primal_w_den": int(k1_m6_primal["w_den"][0]),
+        "primal_L_sz": int(k1_m6_primal["L_sz"][0]),
+        "primal_upper_num": int(k1_m6_primal["primal_num"][0]),
+        "primal_upper_den": int(k1_m6_primal["primal_den"][0]),
+        "primal_X_rep_rows": X6_int[rep_X6, :].tolist(),
+        "primal_L_rep_rows": L_X6[rep_X6, :].tolist(),
+        "primal_scale_S": int(scale_X6),
+    }
+    c11, lam6_k1 = make_dual_cert_dict("K1", 6, k1_m456["S6"], 10**6, 10**7, q_data[6][2], q_data[6][3], q_data[6][4], extra=primal_extra)
     reg("C11", c11)
 
     # C12: m=7 DNN exact-Q dual (~4.359315)
@@ -477,7 +529,7 @@ def main():
     x_int7[0] += diff7
     x_frac7 = [Fraction(v, den7) for v in x_int7]
     val7 = sum(x_frac7[i] * Fraction(subQ7[i][j]) * x_frac7[j] for i in range(len(supp7)) for j in range(len(supp7)))
-    reg("C13", {"subQ": subQ7, "x_num": x_int7, "x_den": den7, "val_num": val7.numerator, "val_den": val7.denominator})
+    reg("C13", {"subQ": subQ7, "supp_indices": supp7, "x_num": x_int7, "x_den": den7, "val_num": val7.numerator, "val_den": val7.denominator})
 
     # C14: m=7 Parrilo K1 boosted exact-Q dual (> 4.389 > DNN!)
     c14, lam7_k1 = make_dual_cert_dict("K1", 7, k1_m7["S7"], 10**6, 10**9, q_data[7][2], q_data[7][3], q_data[7][4])
